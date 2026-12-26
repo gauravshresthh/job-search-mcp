@@ -37,4 +37,6 @@ Built with TypeScript, the official MCP SDK and Cloudflare Workers.
 
 Jobs come from [Himalayas](https://himalayas.app), [Remotive](https://remotive.com) and [Remote OK](https://remoteok.com). Every job links back to its source. To switch one off, remove its name from `SOURCES` in `wrangler.jsonc`.
 
+Himalayas needs a free API key for steady use. Create one at [himalayas.app/api](https://himalayas.app/api), then run `npx wrangler secret put HIMALAYAS_KEY` and paste it when asked. For local use, put `HIMALAYAS_KEY=...` in `.dev.vars`, which is never committed.
+
 Made by [Gaurav Shrestha](https://gauravshresthh.github.io).

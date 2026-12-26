@@ -11,14 +11,17 @@ export interface Query { keywords: string; minUsdPerYear?: number; postedWithinD
 export type Fetcher = (url: string) => Promise<any>;
 
 /** Answers are kept for two hours. Remotive asks for at most four reads a day, so theirs is kept for six. */
-export const cachedJson: Fetcher = async url => {
+export const cachedJson = (himalayasKey?: string): Fetcher => async url => {
+  const { hostname } = new URL(url);
   const r = await fetch(url, {
-    headers: { "User-Agent": "remote-jobs-nepal/1.0" },
+    // The key only ever goes to Himalayas. Without one, calls share a small public allowance and are often refused.
+    headers: { "User-Agent": "remote-jobs-nepal/1.0", ...(himalayasKey && hostname === "himalayas.app" && { Authorization: `Bearer ${himalayasKey}` }) },
     signal: AbortSignal.timeout(12_000),
-    cf: { cacheTtl: new URL(url).hostname === "remotive.com" ? 21600 : 7200, cacheEverything: true },
+    // Only good answers are kept. Without this, one refusal would be repeated for hours.
+    cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": hostname === "remotive.com" ? 21600 : 7200, "300-599": -1 } },
   } as RequestInit);
   if (r.status === 404 || r.status === 410) return null;
-  if (!r.ok) throw new Error(`answered ${r.status}`);
+  if (!r.ok) throw new Error(r.status === 429 ? "too many requests" : `answered ${r.status}`);
   return r.json();
 };
 
@@ -102,9 +105,9 @@ export const LISTS: Record<string, { name: string; load: (q: string, get: Fetche
 };
 export const sourcesFrom = (setting: string | undefined) => (setting ?? "himalayas,remotive,remoteok").split(",").map(s => s.trim()).filter(s => s in LISTS);
 
-export async function search(q: Query, sources: string[], get: Fetcher = cachedJson) {
+export async function search(q: Query, sources: string[], get: Fetcher) {
   const got = await Promise.allSettled(sources.map(s => LISTS[s].load(q.keywords, get)));
-  const problems = got.flatMap((g, i) => (g.status === "rejected" ? [`${LISTS[sources[i]].name} could not be read just now`] : []));
+  const problems = got.flatMap((g, i) => (g.status === "rejected" ? [`${LISTS[sources[i]].name} could not be read just now (${g.reason?.message ?? "no answer"})`] : []));
   const oldest = Date.now() - (q.postedWithinDays ?? 30) * 864e5, inTitle = matcher(q.keywords), seen = new Set<string>();
   let skipped = 0;
   const jobs = got.flatMap(g => (g.status === "fulfilled" ? g.value : [])).filter((j): j is Job => {
@@ -123,7 +126,7 @@ export async function search(q: Query, sources: string[], get: Fetcher = cachedJ
 }
 
 /** One job in full. Only links that a search could have returned are accepted. */
-export async function details(link: string, sources: string[], get: Fetcher = cachedJson): Promise<Job | null> {
+export async function details(link: string, sources: string[], get: Fetcher): Promise<Job | null> {
   const u = URL.canParse(link) ? new URL(link) : null;
   if (!u || u.protocol !== "https:") return null;
   const same = (j: Job | null) => !!j && URL.canParse(j.url) && new URL(j.url).pathname === u.pathname;
