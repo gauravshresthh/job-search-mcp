@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "remote-jobs-nepal",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // Which job sites to use. Remove a name to switch that site off.
+  "vars": { "SOURCES": "himalayas,remotive,remoteok" },
+  // Off on purpose: the connector tells people nothing is stored about them.
+  "observability": { "enabled": false }
+}
